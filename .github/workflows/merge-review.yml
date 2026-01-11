@@ -1,0 +1,135 @@
+name: Merge Review Documentation
+
+on:
+  pull_request:
+    types: [closed]
+    branches:
+      - main
+      - development
+
+jobs:
+  generate-review:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # Full history for diff analysis
+
+      - name: Get PR details
+        id: pr
+        run: |
+          echo "number=${{ github.event.pull_request.number }}" >> $GITHUB_OUTPUT
+          echo "title=${{ github.event.pull_request.title }}" >> $GITHUB_OUTPUT
+          echo "author=${{ github.event.pull_request.user.login }}" >> $GITHUB_OUTPUT
+          echo "base=${{ github.event.pull_request.base.sha }}" >> $GITHUB_OUTPUT
+          echo "head=${{ github.event.pull_request.head.sha }}" >> $GITHUB_OUTPUT
+
+      - name: Generate diff summary
+        id: diff
+        run: |
+          # Get the diff between base and head
+          git diff ${{ steps.pr.outputs.base }}..${{ steps.pr.outputs.head }} > /tmp/changes.diff
+
+          # Get list of changed files
+          git diff --name-only ${{ steps.pr.outputs.base }}..${{ steps.pr.outputs.head }} > /tmp/changed_files.txt
+
+          # Get commit messages
+          git log --oneline ${{ steps.pr.outputs.base }}..${{ steps.pr.outputs.head }} > /tmp/commits.txt
+
+      - name: Run Claude Code Review
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: |
+            Analyze the merged PR #${{ steps.pr.outputs.number }}: "${{ steps.pr.outputs.title }}" by @${{ steps.pr.outputs.author }}.
+
+            Generate a comprehensive review document with the following sections:
+
+            ## 1. Summary
+            Brief overview of what this PR accomplishes.
+
+            ## 2. New Functions & APIs
+            List all new functions, methods, or APIs introduced. For each:
+            - Function signature
+            - Purpose
+            - Parameters and return types
+
+            ## 3. Library Usage
+            Document any new libraries or library functions being used:
+            - Library name and version (if detectable)
+            - Functions/methods used
+            - Why they're being used
+
+            ## 4. Overall Changes
+            Categorize changes by type:
+            - New features
+            - Bug fixes
+            - Refactoring
+            - Configuration changes
+
+            ## 5. Good Practices Noted
+            Highlight positive patterns and well-implemented code.
+
+            ## 6. Anti-Patterns Avoided
+            Document any anti-patterns that were correctly avoided or fixed.
+
+            ## 7. Potential Improvements
+            List actionable suggestions for future work:
+            - Refactoring opportunities
+            - Performance optimizations
+            - Code quality improvements
+            - Missing tests or documentation
+
+            Format each improvement as a potential issue with:
+            - Title
+            - Description
+            - Priority (low/medium/high)
+
+            ## 8. Files Changed
+            List of all modified files with brief descriptions.
+
+            Save this review to: auto_documentation/merge_${{ steps.pr.outputs.number }}.md
+
+      - name: Commit review document
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          if [ -f "auto_documentation/merge_${{ steps.pr.outputs.number }}.md" ]; then
+            git add auto_documentation/
+            git commit -m "docs: add merge review for PR #${{ steps.pr.outputs.number }}"
+            git push
+          fi
+
+      # Optional: Create issues for improvements
+      # Uncomment to enable automatic issue creation
+      # - name: Create improvement issues
+      #   uses: actions/github-script@v7
+      #   with:
+      #     script: |
+      #       // Parse the review doc and create issues for each improvement
+      #       const fs = require('fs');
+      #       const reviewPath = `auto_documentation/merge_${{ steps.pr.outputs.number }}.md`;
+      #       // Implementation would parse the markdown and create issues
+
+      # Optional: Add comment to PR
+      # Uncomment to add review summary as PR comment
+      # - name: Comment on PR
+      #   uses: actions/github-script@v7
+      #   with:
+      #     script: |
+      #       const fs = require('fs');
+      #       const review = fs.readFileSync(`auto_documentation/merge_${{ steps.pr.outputs.number }}.md`, 'utf8');
+      #       github.rest.issues.createComment({
+      #         owner: context.repo.owner,
+      #         repo: context.repo.repo,
+      #         issue_number: ${{ steps.pr.outputs.number }},
+      #         body: review
+      #       });

@@ -1,0 +1,64 @@
+#!/bin/bash
+
+# Post-merge hook: Generates a merge review document using Claude Code
+# This runs automatically after every git merge or git pull that results in a merge
+
+set -e
+
+# Configuration
+AUTO_DOC_DIR="auto_documentation"
+REVIEW_PROMPT="Generate a merge review for the changes just merged. Save to auto_documentation/"
+
+# Colors for output
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+NC='\033[0m' # No Color
+
+echo -e "${YELLOW}[post-merge]${NC} Generating merge review documentation..."
+
+# Create auto_documentation directory if it doesn't exist
+mkdir -p "$AUTO_DOC_DIR"
+
+# Get the merge commit info
+MERGE_COMMIT=$(git rev-parse HEAD)
+SHORT_HASH=$(git rev-parse --short HEAD)
+TIMESTAMP=$(date +%Y%m%d_%H%M%S)
+
+# Determine the parent commits (for a merge, there are 2 parents)
+PARENT1=$(git rev-parse HEAD^1 2>/dev/null || echo "")
+PARENT2=$(git rev-parse HEAD^2 2>/dev/null || echo "")
+
+# If this is a merge commit (has 2 parents), generate review
+if [ -n "$PARENT2" ]; then
+    echo -e "${GREEN}[post-merge]${NC} Detected merge commit. Analyzing changes from $PARENT1 to $PARENT2..."
+
+    # Check if claude is available
+    if command -v claude &> /dev/null; then
+        # Generate the review using Claude Code
+        claude --print "Analyze the merge that just happened (commit: $SHORT_HASH).
+
+Compare commits between HEAD^1 and HEAD^2 to understand what was merged.
+
+Run these commands to get context:
+- git log --oneline HEAD^1..HEAD^2
+- git diff HEAD^1..HEAD^2
+
+Generate a comprehensive merge review with these sections:
+1. Summary - What this merge accomplishes
+2. New Functions & APIs - All new functions with signatures and purposes
+3. Library Usage - New libraries and functions used
+4. Overall Changes - Categorized (features, fixes, refactoring, config)
+5. Good Practices Noted - Positive patterns to highlight
+6. Anti-Patterns Avoided - What was done correctly
+7. Potential Improvements - Future refactoring/enhancement suggestions with priority
+8. Files Changed - List with brief descriptions
+
+Save to: $AUTO_DOC_DIR/merge_${SHORT_HASH}_${TIMESTAMP}.md"
+
+        echo -e "${GREEN}[post-merge]${NC} Review saved to $AUTO_DOC_DIR/merge_${SHORT_HASH}_${TIMESTAMP}.md"
+    else
+        echo -e "${YELLOW}[post-merge]${NC} Claude Code not found. Run manually with: claude /merge-review"
+    fi
+else
+    echo -e "${YELLOW}[post-merge]${NC} Not a merge commit (fast-forward or single parent). Skipping review."
+fi

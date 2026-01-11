@@ -1,0 +1,45 @@
+{
+  "name": "flashtero",
+  "version": "0.1.0",
+  "description": "Zotero 7 extension that creates Anki flashcards from PDF highlights using LLM",
+  "config": {
+    "addonName": "FlashTero",
+    "addonID": "flashtero@kubera-a",
+    "addonRef": "flashtero",
+    "addonInstance": "FlashTero",
+    "prefsPrefix": "extensions.zotero.flashtero"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kubera-a/FlashTero.git"
+  },
+  "bugs": {
+    "url": "https://github.com/kubera-a/FlashTero/issues"
+  },
+  "homepage": "https://github.com/kubera-a/FlashTero#readme",
+  "scripts": {
+    "start": "zotero-plugin serve",
+    "build": "tsc --noEmit && zotero-plugin build",
+    "lint": "eslint . --fix",
+    "release": "zotero-plugin release"
+  },
+  "dependencies": {
+    "zotero-plugin-toolkit": "^5.0.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "@types/node": "^22.0.0",
+    "eslint": "^9.0.0",
+    "prettier": "^3.0.0",
+    "typescript": "^5.5.0",
+    "typescript-eslint": "^8.0.0",
+    "zotero-plugin-scaffold": "^0.1.0",
+    "zotero-types": "^2.0.0"
+  },
+  "prettier": {
+    "printWidth": 100,
+    "tabWidth": 2,
+    "endOfLine": "lf",
+    "singleQuote": false
+  }
+}
